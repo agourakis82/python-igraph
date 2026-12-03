@@ -8139,6 +8139,56 @@ PyObject *igraphmodule_Graph_layout_grid(igraphmodule_GraphObject* self,
   return (PyObject *) result_o;
 }
 
+/** Shared wrapper for the two planar lattice layouts. */
+static PyObject *igraphmodule_Graph_layout_planar_lattice(
+        igraphmodule_GraphObject *self, PyObject *args, PyObject *kwds,
+        igraph_bool_t hexagonal) {
+  static char *kwlist[] = { "dim", NULL };
+  PyObject *dim_o, *result_o;
+  igraph_vector_int_t dims;
+  igraph_matrix_t m;
+  igraph_error_t ret;
+
+  if (!PyArg_ParseTupleAndKeywords(args, kwds, "O", kwlist, &dim_o))
+    return NULL;
+
+  if (igraphmodule_PyObject_to_vector_int_t(dim_o, &dims))
+    return NULL;
+
+  if (igraph_matrix_init(&m, 0, 0)) {
+    igraph_vector_int_destroy(&dims);
+    igraphmodule_handle_igraph_error();
+    return NULL;
+  }
+
+  if (hexagonal) {
+    ret = igraph_layout_hexagonal(&self->g, &m, &dims);
+  } else {
+    ret = igraph_layout_triangular(&self->g, &m, &dims);
+  }
+  igraph_vector_int_destroy(&dims);
+
+  if (ret != IGRAPH_SUCCESS) {
+    igraph_matrix_destroy(&m);
+    igraphmodule_handle_igraph_error();
+    return NULL;
+  }
+
+  result_o = igraphmodule_matrix_t_to_PyList(&m, IGRAPHMODULE_TYPE_FLOAT);
+  igraph_matrix_destroy(&m);
+  return result_o;
+}
+
+static PyObject *igraphmodule_Graph_layout_hexagonal(igraphmodule_GraphObject *self,
+        PyObject *args, PyObject *kwds) {
+  return igraphmodule_Graph_layout_planar_lattice(self, args, kwds, true);
+}
+
+static PyObject *igraphmodule_Graph_layout_triangular(igraphmodule_GraphObject *self,
+        PyObject *args, PyObject *kwds) {
+  return igraphmodule_Graph_layout_planar_lattice(self, args, kwds, false);
+}
+
 /** \ingroup python_interface_graph
  * \brief Places the vertices in a star-like layout
  * \sa igraph_layout_star
@@ -17186,6 +17236,24 @@ struct PyMethodDef igraphmodule_Graph_methods[] = {
    "@param dim: the desired number of dimensions for the layout. dim=2\n"
    "  means a 2D layout, dim=3 means a 3D layout.\n"
    "@return: the calculated layout."},
+
+  /* interfaces to the planar lattice layouts */
+  {"layout_hexagonal", (PyCFunction) igraphmodule_Graph_layout_hexagonal,
+   METH_VARARGS | METH_KEYWORDS,
+   "layout_hexagonal(dim)\n--\n\n"
+   "Places the vertices of a hexagonal lattice with unit edge lengths.\n\n"
+   "@param dim: the same one to three dimensions as in C{Graph.Hexagonal_Lattice}.\n"
+   "  The vertex count must match the lattice.\n"
+   "@return: the calculated layout."},
+
+  {"layout_triangular", (PyCFunction) igraphmodule_Graph_layout_triangular,
+   METH_VARARGS | METH_KEYWORDS,
+   "layout_triangular(dim)\n--\n\n"
+   "Places the vertices of a triangular lattice with unit edge lengths.\n\n"
+   "@param dim: the same one to three dimensions as in C{Graph.Triangular_Lattice}.\n"
+   "  The vertex count must match the lattice.\n"
+   "@return: the calculated layout. Multiplying the coordinates by sqrt(3)\n"
+   "  places the points at the centers of the corresponding hexagons."},
 
   /* interface to igraph_layout_star */
   {"layout_star", (PyCFunction) igraphmodule_Graph_layout_star,

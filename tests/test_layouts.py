@@ -1,5 +1,5 @@
 import unittest
-from math import hypot
+from math import hypot, sqrt
 from igraph import Graph, Layout, BoundingBox, InternalError, align_layout
 from igraph import umap_compute_weights
 
@@ -125,6 +125,53 @@ class LayoutTests(unittest.TestCase):
 
 
 class LayoutAlgorithmTests(unittest.TestCase):
+    def testPlanarLatticeLayouts(self):
+        for dim in ([1], [3], [3, 3], [2, 4], [2, 2, 2], [2, 3, 4], [1, 0]):
+            with self.subTest(dim=dim):
+                hexagons = Graph.Hexagonal_Lattice(dim)
+                triangles = Graph.Triangular_Lattice(dim)
+                hl = hexagons.layout_hexagonal(dim=dim)
+                tl = triangles.layout_triangular(dim=dim)
+                self.assertIsInstance(hl, Layout)
+                self.assertIsInstance(tl, Layout)
+                self.assertEqual(hl.dim, 2)
+                self.assertEqual(tl.dim, 2)
+                self.assertEqual(len(hl), hexagons.vcount())
+                self.assertEqual(len(tl), triangles.vcount())
+                self.assertEqual(hl.coords, hexagons.layout("hexagonal", dim).coords)
+                self.assertEqual(tl.coords, triangles.layout("triangular", dim).coords)
+                for graph, layout in ((hexagons, hl), (triangles, tl)):
+                    for u, v in graph.get_edgelist():
+                        self.assertAlmostEqual(
+                            hypot(layout[u][0] - layout[v][0], layout[u][1] - layout[v][1]), 1
+                        )
+                for x, y in tl:
+                    center = (sqrt(3) * x, sqrt(3) * y)
+                    self.assertEqual(
+                        sum(
+                            abs(hypot(px - center[0], py - center[1]) - 1) < 1e-10
+                            for px, py in hl
+                        ),
+                        6,
+                    )
+                if len(tl):
+                    self.assertEqual(tl[0], [0, 0])
+
+    def testPlanarLatticeLayoutErrors(self):
+        g = Graph(6)
+        self.assertEqual(
+            g.layout_hexagonal([1]).coords,
+            Graph.Hexagonal_Lattice([1]).layout_hexagonal([1]).coords,
+        )
+        self.assertEqual(Graph(1).layout_triangular([1]).coords, [[0, 0]])
+        for method in (g.layout_hexagonal, g.layout_triangular):
+            for dim in ([], [-1], [1, 1, 1, 1], [0]):
+                with self.subTest(method=method.__name__, dim=dim):
+                    with self.assertRaises(InternalError):
+                        method(dim)
+            with self.assertRaises(TypeError):
+                method("bad")
+
     def testAuto(self):
         def layout_test(graph, test_with_dims=(2, 3)):
             lo = graph.layout("auto")

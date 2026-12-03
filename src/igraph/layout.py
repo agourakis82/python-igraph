@@ -483,6 +483,12 @@ def _layout(graph, layout=None, *args, **kwds):
 
       - C{grid_3d}: regular grid layout in 3D (see L{GraphBase.layout_grid})
 
+      - C{hexagonal}: hexagonal lattice layout
+        (see L{GraphBase.layout_hexagonal})
+
+      - C{triangular}: triangular lattice layout
+        (see L{GraphBase.layout_triangular})
+
       - C{graphopt}: the graphopt algorithm (see L{GraphBase.layout_graphopt})
 
       - C{kk}, C{kamada_kawai}: Kamada-Kawai layout
@@ -749,6 +755,8 @@ _layout_mapping = {
     "fruchterman_reingold": "layout_fruchterman_reingold",
     "graphopt": "layout_graphopt",
     "grid": "layout_grid",
+    "hexagonal": "layout_hexagonal",
+    "triangular": "layout_triangular",
     "kk": "layout_kamada_kawai",
     "kamada_kawai": "layout_kamada_kawai",
     "lgl": "layout_lgl",
